@@ -13,7 +13,7 @@ export default async function SettingsPage() {
 
   const { data: business } = await supabase
     .from('businesses')
-    .select('id, name, slug, type, phone, email, address, timezone, currency, plan, plan_expires_at, telegram_bot_token, telegram_chat_id, viber_bot_token, viber_chat_id, owner_whatsapp, email_provider, smtp_host, smtp_port, smtp_user, smtp_pass, smtp_from, resend_api_key, meta_whatsapp_phone_number_id, meta_whatsapp_access_token, wa_template_confirmation, wa_template_reminder, wa_template_thankyou, wa_template_reactivation, wa_template_birthday, wa_template_language, brand_color, notification_language, logo_url, enabled_modules')
+    .select('id, name, slug, type, phone, email, address, timezone, currency, plan, plan_expires_at, telegram_bot_token, telegram_chat_id, viber_bot_token, viber_chat_id, owner_whatsapp, email_provider, smtp_host, smtp_port, smtp_user, smtp_pass, smtp_from, resend_api_key, meta_whatsapp_phone_number_id, meta_whatsapp_access_token, wa_template_confirmation, wa_template_reminder, wa_template_thankyou, wa_template_reactivation, wa_template_birthday, wa_template_language, wa_template_reminder_1h, google_review_url, daily_summary_enabled, brand_color, notification_language, logo_url, enabled_modules')
     .eq('owner_id', user.id)
     .order('created_at', { ascending: true })
     .limit(1)
@@ -25,6 +25,7 @@ export default async function SettingsPage() {
     { data: services },
     { data: employees },
     { data: businessHours },
+    { data: closures },
   ] = await Promise.all([
     supabase
       .from('services')
@@ -41,6 +42,11 @@ export default async function SettingsPage() {
       .select('day_of_week, is_open, open_time, close_time, break_start, break_end')
       .eq('business_id', business.id)
       .order('day_of_week'),
+    supabase
+      .from('business_closures')
+      .select('id, start_date, end_date, reason')
+      .eq('business_id', business.id)
+      .order('start_date'),
   ])
 
   return (
@@ -51,6 +57,7 @@ export default async function SettingsPage() {
         services={services ?? []}
         employees={employees ?? []}
         workingHours={businessHours ?? []}
+        closures={closures ?? []}
         userEmail={user.email ?? ''}
       />
     </>

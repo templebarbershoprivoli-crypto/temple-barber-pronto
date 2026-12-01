@@ -45,13 +45,8 @@ import {
   tplReactivation as viberTplReactivation,
   tplBirthday as viberTplBirthday,
 } from '@/lib/viber'
-import {
-  sendWhatsAppMessage,
-  tplReminder as waTplReminder,
-  tplThankYou as waTplThankYou,
-  tplReactivation as waTplReactivation,
-  tplBirthday as waTplBirthday,
-} from '@/lib/whatsapp'
+import { sendWhatsAppNotification, itText, WA_BUSINESS_COLUMNS } from '@/lib/whatsapp'
+import { runDailySummaries, runMonthlyReports } from '@/lib/temple-summary'
 
 const APP_URL = process.env.NEXT_PUBLIC_APP_URL ?? 'http://localhost:3000'
 
@@ -109,7 +104,7 @@ export async function GET(req: NextRequest) {
 
     const { data: biz } = await supabase
       .from('businesses')
-      .select('name, address, timezone, telegram_bot_token, telegram_chat_id, viber_bot_token, viber_chat_id, meta_whatsapp_phone_number_id, meta_whatsapp_access_token')
+      .select(`name, address, timezone, telegram_bot_token, telegram_chat_id, viber_bot_token, viber_chat_id, ${WA_BUSINESS_COLUMNS}`)
       .eq('id', a.business_id).single()
 
     const service  = a.services  as unknown as { name: string } | null
@@ -117,9 +112,6 @@ export async function GET(req: NextRequest) {
     const tz = biz?.timezone ?? 'UTC'
     const date = formatEmailDate(a.starts_at, tz)
     const time = formatEmailTime(a.starts_at, tz)
-    const waCredentials = biz?.meta_whatsapp_phone_number_id && biz?.meta_whatsapp_access_token
-      ? { phoneNumberId: biz.meta_whatsapp_phone_number_id, accessToken: biz.meta_whatsapp_access_token }
-      : undefined
 
     // Telegram → клиенту (владельцу reminder не нужен — он уже получил уведомление при создании записи)
     if (biz?.telegram_bot_token && client?.telegram_id) {
@@ -135,9 +127,9 @@ export async function GET(req: NextRequest) {
     }
     // WhatsApp → клиенту
     if (client?.whatsapp_number) {
-      await sendWhatsAppMessage(client.whatsapp_number,
-        waTplReminder({ clientName: client.name, serviceName: service?.name ?? '—', date, time, businessName: biz?.name ?? '' }),
-        waCredentials
+      await sendWhatsAppNotification(biz, client.whatsapp_number, 'reminder_24h',
+        [client.name, time],
+        itText.reminder24h(client.name, time, biz?.name ?? '')
       )
     }
     // Email → клиенту
@@ -180,7 +172,7 @@ export async function GET(req: NextRequest) {
 
     const { data: biz } = await supabase
       .from('businesses')
-      .select('name, address, timezone, telegram_bot_token, telegram_chat_id, viber_bot_token, viber_chat_id, meta_whatsapp_phone_number_id, meta_whatsapp_access_token')
+      .select(`name, address, timezone, telegram_bot_token, telegram_chat_id, viber_bot_token, viber_chat_id, ${WA_BUSINESS_COLUMNS}`)
       .eq('id', a.business_id).single()
 
     const service  = a.services  as unknown as { name: string } | null
@@ -188,9 +180,6 @@ export async function GET(req: NextRequest) {
     const tz = biz?.timezone ?? 'UTC'
     const date = formatEmailDate(a.starts_at, tz)
     const time = formatEmailTime(a.starts_at, tz)
-    const waCredentials = biz?.meta_whatsapp_phone_number_id && biz?.meta_whatsapp_access_token
-      ? { phoneNumberId: biz.meta_whatsapp_phone_number_id, accessToken: biz.meta_whatsapp_access_token }
-      : undefined
 
     // Telegram → клиенту (владельцу reminder не нужен — он уже получил уведомление при создании записи)
     if (biz?.telegram_bot_token && client?.telegram_id) {
@@ -206,9 +195,9 @@ export async function GET(req: NextRequest) {
     }
     // WhatsApp → клиенту
     if (client?.whatsapp_number) {
-      await sendWhatsAppMessage(client.whatsapp_number,
-        waTplReminder({ clientName: client.name, serviceName: service?.name ?? '—', date, time, businessName: biz?.name ?? '', isOneHour: true }),
-        waCredentials
+      await sendWhatsAppNotification(biz, client.whatsapp_number, 'reminder_1h',
+        [client.name],
+        itText.reminder1h(client.name, biz?.name ?? '')
       )
     }
     // Email → клиенту
@@ -230,7 +219,7 @@ export async function GET(req: NextRequest) {
   }
 
   // ── 3. Thank-you ─────────────────────────────────────────────────────────────
-  const twoHoursAgo = new Date(now.getTime() - 2 * 3600_000).toISOString()
+  const twoHoursAgo = new Date(now.getTime() - 24 * 3600_000).toISOString() // Temple: visits are marked done in the evening recap
   debug.window_thankyou = { from: twoHoursAgo, to: now.toISOString() }
 
   const { data: completed, error: errTy } = await supabase
@@ -246,15 +235,12 @@ export async function GET(req: NextRequest) {
 
     const { data: biz } = await supabase
       .from('businesses')
-      .select('name, slug, telegram_bot_token, telegram_chat_id, viber_bot_token, viber_chat_id, meta_whatsapp_phone_number_id, meta_whatsapp_access_token')
+      .select(`name, slug, google_review_url, telegram_bot_token, telegram_chat_id, viber_bot_token, viber_chat_id, ${WA_BUSINESS_COLUMNS}`)
       .eq('id', a.business_id).single()
 
     const client  = a.clients  as unknown as { name: string; email: string | null; whatsapp_number: string | null; viber_user_id: string | null; telegram_id: string | null } | null
     const service = a.services as unknown as { name: string } | null
     const bookingUrl = biz?.slug ? `${APP_URL}/book/${biz.slug}` : undefined
-    const waCredentials = biz?.meta_whatsapp_phone_number_id && biz?.meta_whatsapp_access_token
-      ? { phoneNumberId: biz.meta_whatsapp_phone_number_id, accessToken: biz.meta_whatsapp_access_token }
-      : undefined
 
     // Telegram → владельцу
     if (biz?.telegram_bot_token && biz?.telegram_chat_id) {
@@ -282,9 +268,10 @@ export async function GET(req: NextRequest) {
     }
     // WhatsApp → клиенту
     if (client?.whatsapp_number) {
-      await sendWhatsAppMessage(client.whatsapp_number,
-        waTplThankYou({ clientName: client.name, serviceName: service?.name ?? '—', businessName: biz?.name ?? '', bookingUrl }),
-        waCredentials
+      const reviewUrl = biz?.google_review_url || bookingUrl || ''
+      await sendWhatsAppNotification(biz, client.whatsapp_number, 'review',
+        [client.name, reviewUrl],
+        itText.review(client.name, biz?.name ?? '', reviewUrl)
       )
     }
     // Email → клиенту
@@ -319,11 +306,8 @@ export async function GET(req: NextRequest) {
     if (!c.email && !c.whatsapp_number && !c.viber_user_id && !c.telegram_id) continue
     if (!await logged(c.business_id, c.id, 'reactivation')) continue
 
-    const { data: biz } = await supabase.from('businesses').select('name, slug, telegram_bot_token, telegram_chat_id, viber_bot_token, meta_whatsapp_phone_number_id, meta_whatsapp_access_token').eq('id', c.business_id).single()
+    const { data: biz } = await supabase.from('businesses').select(`name, slug, telegram_bot_token, telegram_chat_id, viber_bot_token, ${WA_BUSINESS_COLUMNS}`).eq('id', c.business_id).single()
     const bookingUrl = biz?.slug ? `${APP_URL}/book/${biz.slug}` : undefined
-    const waCredentials = biz?.meta_whatsapp_phone_number_id && biz?.meta_whatsapp_access_token
-      ? { phoneNumberId: biz.meta_whatsapp_phone_number_id, accessToken: biz.meta_whatsapp_access_token }
-      : undefined
 
     // Telegram → владельцу
     if (biz?.telegram_bot_token && biz?.telegram_chat_id) {
@@ -345,9 +329,9 @@ export async function GET(req: NextRequest) {
     }
     // WhatsApp → клиенту
     if (c.whatsapp_number) {
-      await sendWhatsAppMessage(c.whatsapp_number,
-        waTplReactivation({ clientName: c.name, businessName: biz?.name ?? '', bookingUrl }),
-        waCredentials
+      await sendWhatsAppNotification(biz, c.whatsapp_number, 'reactivation',
+        [c.name, bookingUrl ?? ''],
+        itText.reactivation(c.name, biz?.name ?? '', bookingUrl ?? '')
       )
     }
     // Email → клиенту
@@ -379,11 +363,8 @@ export async function GET(req: NextRequest) {
     const year = now.getFullYear()
     if (!await logged(c.business_id, `${c.id}_bday_${year}`, 'birthday')) continue
 
-    const { data: biz } = await supabase.from('businesses').select('name, slug, telegram_bot_token, telegram_chat_id, viber_bot_token, meta_whatsapp_phone_number_id, meta_whatsapp_access_token').eq('id', c.business_id).single()
+    const { data: biz } = await supabase.from('businesses').select(`name, slug, telegram_bot_token, telegram_chat_id, viber_bot_token, ${WA_BUSINESS_COLUMNS}`).eq('id', c.business_id).single()
     const bookingUrl = biz?.slug ? `${APP_URL}/book/${biz.slug}` : undefined
-    const waCredentials = biz?.meta_whatsapp_phone_number_id && biz?.meta_whatsapp_access_token
-      ? { phoneNumberId: biz.meta_whatsapp_phone_number_id, accessToken: biz.meta_whatsapp_access_token }
-      : undefined
 
     // Telegram → владельцу
     if (biz?.telegram_bot_token && biz?.telegram_chat_id) {
@@ -405,9 +386,9 @@ export async function GET(req: NextRequest) {
     }
     // WhatsApp → клиенту
     if (c.whatsapp_number) {
-      await sendWhatsAppMessage(c.whatsapp_number,
-        waTplBirthday({ clientName: c.name, businessName: biz?.name ?? '', bookingUrl }),
-        waCredentials
+      await sendWhatsAppNotification(biz, c.whatsapp_number, 'birthday',
+        [c.name, bookingUrl ?? ''],
+        itText.birthday(c.name, biz?.name ?? '', bookingUrl ?? '')
       )
     }
     // Email → клиенту
@@ -420,6 +401,10 @@ export async function GET(req: NextRequest) {
     }
     results.push(`birthday:${c.id}`)
   }
+
+  // ── 6. Temple: evening recap (Passato / Non passato) + monthly report ─────────
+  results.push(...await runDailySummaries(supabase, now, logged))
+  results.push(...await runMonthlyReports(supabase, now, logged))
 
   return NextResponse.json({ ok: true, sent: results.length, results, debug })
 }

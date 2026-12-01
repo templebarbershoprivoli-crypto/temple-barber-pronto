@@ -82,7 +82,7 @@ export async function setTelegramWebhook(
     const res = await fetch(`${BASE}${token}/setWebhook`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ url: webhookUrl, secret_token: secretToken }),
+      body: JSON.stringify({ url: webhookUrl, secret_token: secretToken, allowed_updates: ['message', 'callback_query'] }),
     })
     return await res.json()
   } catch (err) {

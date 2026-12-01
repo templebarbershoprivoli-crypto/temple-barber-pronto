@@ -9,7 +9,17 @@ import { z } from 'zod'
 import DOMPurify from 'isomorphic-dompurify'
 import { createServiceClient } from '@/lib/supabase/service'
 import { rateLimit, getIp } from '@/lib/rate-limit'
-import { computeEffectiveHours, checkSlotWithinHours, dayOfWeekFromDateString } from '@/lib/booking-availability'
+import { computeEffectiveHours, checkSlotWithinHours, dayOfWeekFromDateString, isDateClosed } from '@/lib/booking-availability'
+
+/** Booking phone → WhatsApp E.164 without '+'. Italian numbers without prefix get 39. */
+function toWhatsAppNumber(phone: string | null | undefined): string | null {
+  if (!phone) return null
+  let n = phone.replace(/[\s\-().]/g, '')
+  if (n.startsWith('+')) n = n.slice(1)
+  else if (n.startsWith('00')) n = n.slice(2)
+  else if (/^3\d{8,9}$/.test(n)) n = '39' + n
+  return /^\d{8,15}$/.test(n) ? n : null
+}
 
 function sanitize(s: string): string {
   return DOMPurify.sanitize(s, { ALLOWED_TAGS: [] }).trim()
@@ -117,7 +127,15 @@ export async function POST(req: NextRequest) {
   const effectiveHours = computeEffectiveHours(businessHours ?? [])
   const dow = dayOfWeekFromDateString(date)
   const dayHours = effectiveHours.find((h) => h.day_of_week === dow)
-  const slotCheck = checkSlotWithinHours(dayHours, time, service.duration_min)
+  const { data: closures } = await supabase
+    .from('business_closures')
+    .select('start_date, end_date')
+    .eq('business_id', businessId)
+    .lte('start_date', date)
+    .gte('end_date', date)
+  const slotCheck = isDateClosed(date, closures)
+    ? ({ ok: false, reason: 'closed' } as const)
+    : checkSlotWithinHours(dayHours, time, service.duration_min)
 
   if (!slotCheck.ok) {
     const messages: Record<typeof slotCheck.reason, string> = {
@@ -169,9 +187,12 @@ export async function POST(req: NextRequest) {
       hasTelegram = !!existing.telegram_id
       hasViber = !!existing.viber_user_id
       // BUG-10: update both name and email if different from stored value
-      const updates: { name?: string; email?: string } = {}
+      const updates: { name?: string; email?: string; whatsapp_number?: string } = {}
       if (name && name !== existing.name) updates.name = name
       if (email && email !== existing.email) updates.email = email
+      // Milk/Temple: the booking phone is the client's WhatsApp (reminders + review request)
+      const wa = toWhatsAppNumber(phone)
+      if (wa) updates.whatsapp_number = wa
       if (Object.keys(updates).length > 0) {
         await supabase.from('clients').update(updates).eq('id', existing.id)
       }
@@ -184,6 +205,7 @@ export async function POST(req: NextRequest) {
           name,
           phone: phone || null,
           email: email || null,
+          whatsapp_number: toWhatsAppNumber(phone),
         })
         .select('id')
         .single()

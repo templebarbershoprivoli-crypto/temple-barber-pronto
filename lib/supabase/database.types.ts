@@ -47,6 +47,9 @@ export type Database = {
           wa_template_reactivation: string | null
           wa_template_birthday: string | null
           wa_template_language: string | null
+          wa_template_reminder_1h: string | null
+          google_review_url: string | null
+          daily_summary_enabled: boolean
           brand_color: string | null
           notification_language: string | null
           enabled_modules: string[] | null
@@ -90,6 +93,9 @@ export type Database = {
           wa_template_reactivation?: string | null
           wa_template_birthday?: string | null
           wa_template_language?: string | null
+          wa_template_reminder_1h?: string | null
+          google_review_url?: string | null
+          daily_summary_enabled?: boolean
           brand_color?: string | null
           notification_language?: string | null
           enabled_modules?: string[] | null
@@ -133,6 +139,9 @@ export type Database = {
           wa_template_reactivation?: string | null
           wa_template_birthday?: string | null
           wa_template_language?: string | null
+          wa_template_reminder_1h?: string | null
+          google_review_url?: string | null
+          daily_summary_enabled?: boolean
           brand_color?: string | null
           notification_language?: string | null
           enabled_modules?: string[] | null
@@ -589,6 +598,41 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: "notification_log_business_id_fkey"
+            columns: ["business_id"]
+            isOneToOne: false
+            referencedRelation: "businesses"
+            referencedColumns: ["id"]
+          }
+        ]
+      }
+      business_closures: {
+        Row: {
+          id: string
+          business_id: string
+          start_date: string
+          end_date: string
+          reason: string | null
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          business_id: string
+          start_date: string
+          end_date: string
+          reason?: string | null
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          business_id?: string
+          start_date?: string
+          end_date?: string
+          reason?: string | null
+          created_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "business_closures_business_id_fkey"
             columns: ["business_id"]
             isOneToOne: false
             referencedRelation: "businesses"

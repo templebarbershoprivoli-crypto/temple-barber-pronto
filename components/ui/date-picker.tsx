@@ -13,6 +13,8 @@ interface DatePickerProps {
   disabledWeekdays?: number[]
   /** Minimum selectable date YYYY-MM-DD — days before it are greyed out */
   minDate?: string
+  /** Extra per-date rule (e.g. holidays/closures), receives YYYY-MM-DD */
+  isDateDisabled?: (date: string) => boolean
 }
 
 function parseDate(val: string): Date | null {
@@ -28,6 +30,7 @@ export function DatePicker({
   className = '',
   disabledWeekdays,
   minDate,
+  isDateDisabled,
 }: DatePickerProps) {
   const dp = useTranslations('datePicker')
   const MONTHS = dp.raw('months') as string[]
@@ -83,6 +86,7 @@ export function DatePicker({
     const dateStr = `${viewYear}-${mm}-${dd}`
 
     if (minDate && dateStr < minDate) return true
+    if (isDateDisabled?.(dateStr)) return true
 
     if (disabledWeekdays?.length) {
       const dow = new Date(viewYear, viewMonth, day).getDay() // 0=Sun, 6=Sat

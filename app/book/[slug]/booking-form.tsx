@@ -7,7 +7,7 @@ import { CalendarPlus, Loader2 } from 'lucide-react'
 import { buildGCalUrl } from '@/lib/gcal'
 import { DatePicker } from '@/components/ui/date-picker'
 import { useTranslations } from 'next-intl'
-import { computeEffectiveHours, type DayHours } from '@/lib/booking-availability'
+import { computeEffectiveHours, isDateClosed, type DayHours, type Closure } from '@/lib/booking-availability'
 
 interface Service { id: string; name: string; description: string | null; price: number; duration_min: number; category: string | null; capacity: number }
 interface Employee { id: string; name: string }
@@ -18,6 +18,7 @@ interface Props {
   services: Service[]
   employees: Employee[]
   workingHours: DayHours[]
+  closures?: Closure[]
   telegramBotUsername: string | null
   viberBotUri: string | null
 }
@@ -88,7 +89,7 @@ function CtaButton({ label, onClick, disabled }: { label: string; onClick: () =>
 
 // ─────────────────────────────────────────────────────────────────────────────
 
-export function PublicBookingForm({ business, services, employees, workingHours, telegramBotUsername, viberBotUri }: Props) {
+export function PublicBookingForm({ business, services, employees, workingHours, closures = [], telegramBotUsername, viberBotUri }: Props) {
   const supabase = createClient()
   const t = useTranslations('publicBooking')
 
@@ -135,7 +136,7 @@ export function PublicBookingForm({ business, services, employees, workingHours,
     const dow = new Date(selectedDate + 'T00:00:00').getDay()
     const dayHours = effectiveHours.find((h) => h.day_of_week === dow)
 
-    if (!dayHours || !dayHours.is_open) {
+    if (!dayHours || !dayHours.is_open || isDateClosed(selectedDate, closures)) {
       setDayClosed(true)
       setLoadingSlots(false)
       return
@@ -478,6 +479,7 @@ export function PublicBookingForm({ business, services, employees, workingHours,
               className="mt-1"
               minDate={today}
               disabledWeekdays={closedWeekdays}
+              isDateDisabled={(d) => isDateClosed(d, closures)}
             />
           </div>
 
@@ -487,7 +489,7 @@ export function PublicBookingForm({ business, services, employees, workingHours,
               {loadingSlots ? (
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 14, color: '#9A8E85' }}>
                   <Loader2 style={{ width: 16, height: 16 }} className="animate-spin" />
-                  Loading available times&hellip;
+                  Carico gli orari liberi&hellip;
                 </div>
               ) : dayClosed ? (
                 <div style={{ padding: 12, background: '#F5F0EB', borderRadius: 10, fontSize: 14, color: '#9A8E85' }}>

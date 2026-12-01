@@ -250,8 +250,11 @@ function firstName(name: string): string {
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
+// Temple: APP_LOCALE=it-IT gives Italian dates/times in WhatsApp, email and Telegram
+const DATE_LOCALE = process.env.APP_LOCALE || 'en-US'
+
 export function formatEmailDate(iso: string, timezone = 'UTC') {
-  return new Date(iso).toLocaleDateString('en-US', {
+  return new Date(iso).toLocaleDateString(DATE_LOCALE, {
     weekday: 'long',
     day: 'numeric',
     month: 'long',
@@ -260,7 +263,7 @@ export function formatEmailDate(iso: string, timezone = 'UTC') {
 }
 
 export function formatEmailTime(iso: string, timezone = 'UTC') {
-  return new Date(iso).toLocaleTimeString('en-US', {
+  return new Date(iso).toLocaleTimeString(DATE_LOCALE, {
     hour: '2-digit',
     minute: '2-digit',
     hour12: false,

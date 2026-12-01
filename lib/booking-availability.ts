@@ -74,3 +74,16 @@ export function dayOfWeekFromDateString(date: string): number {
   const [y, m, d] = date.split('-').map(Number)
   return new Date(Date.UTC(y, m - 1, d)).getUTCDay()
 }
+
+// ─── Closures (holidays / days off) — migration 038 ─────────────────────────
+
+export interface Closure {
+  start_date: string // YYYY-MM-DD
+  end_date: string   // YYYY-MM-DD, inclusive
+  reason?: string | null
+}
+
+/** True if the "YYYY-MM-DD" date falls inside any closure (inclusive). */
+export function isDateClosed(date: string, closures: Closure[] | null | undefined): boolean {
+  return (closures ?? []).some((c) => date >= c.start_date && date <= c.end_date)
+}

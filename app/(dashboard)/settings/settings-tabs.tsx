@@ -8,6 +8,7 @@ import { Badge } from '@/components/ui/badge'
 import { Plus, Pencil, Trash2, Check, Loader2, CheckCircle2, AlertCircle, Users, Eye, EyeOff } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { MODULES, ModuleKey } from '@/lib/modules'
+import { ClosuresCard, type ClosureRow } from './closures-card'
 
 const clean = (s: string, max = 500) => s?.trim().slice(0, max) ?? ''
 
@@ -29,6 +30,9 @@ interface Business {
   wa_template_reactivation: string | null
   wa_template_birthday: string | null
   wa_template_language: string | null
+  wa_template_reminder_1h: string | null
+  google_review_url: string | null
+  daily_summary_enabled: boolean | null
   brand_color: string | null
   notification_language: string | null
   logo_url: string | null
@@ -53,10 +57,10 @@ const TIME_OPTIONS = Array.from({ length: 48 }, (_, i) => {
   return `${String(h).padStart(2, '0')}:${m}`
 })
 
-interface Props { business: Business & { telegram_chat_id?: string | null; viber_chat_id?: string | null }; services: Service[]; employees: Employee[]; workingHours: DayHours[]; userEmail: string }
+interface Props { business: Business & { telegram_chat_id?: string | null; viber_chat_id?: string | null }; services: Service[]; employees: Employee[]; workingHours: DayHours[]; closures?: ClosureRow[]; userEmail: string }
 type Tab = 'general' | 'services' | 'employees' | 'notifications' | 'billing' | 'account' | 'modules'
 
-export function SettingsTabs({ business: initial, services: initServices, employees: initEmployees, workingHours: initHours, userEmail }: Props) {
+export function SettingsTabs({ business: initial, services: initServices, employees: initEmployees, workingHours: initHours, closures = [], userEmail }: Props) {
   const supabase = createClient()
   const router = useRouter()
   const t = useTranslations('settings')
@@ -248,7 +252,10 @@ export function SettingsTabs({ business: initial, services: initServices, employ
       wa_template_thankyou: biz.wa_template_thankyou,
       wa_template_reactivation: biz.wa_template_reactivation,
       wa_template_birthday: biz.wa_template_birthday,
-      wa_template_language: biz.wa_template_language ?? 'en',
+      wa_template_language: biz.wa_template_language ?? 'it',
+      wa_template_reminder_1h: biz.wa_template_reminder_1h,
+      google_review_url: biz.google_review_url ? clean(biz.google_review_url, 300) : null,
+      daily_summary_enabled: biz.daily_summary_enabled ?? true,
       brand_color: biz.brand_color || '#2D2926',
       notification_language: biz.notification_language ?? 'en',
     }).eq('id', biz.id)
@@ -776,6 +783,7 @@ export function SettingsTabs({ business: initial, services: initServices, employ
             {hoursValidationError && <p className="text-xs text-red-500">{hoursValidationError}</p>}
           </div>
         </div>
+        <ClosuresCard businessId={biz.id} initial={closures} />
         </div>
       )}
 
@@ -1172,6 +1180,30 @@ export function SettingsTabs({ business: initial, services: initServices, employ
 
             <hr className="border-gray-100" />
 
+            {/* Temple: review link + evening recap */}
+            <div>
+              <h3 className="text-sm font-medium text-gray-900 mb-1">Recensioni e riepilogo serale</h3>
+              <p className="text-xs text-gray-500 mb-3">Il link va nel messaggio WhatsApp dopo la visita. Il riepilogo arriva su Telegram all'orario di chiusura.</p>
+              <label className="text-xs font-medium text-gray-500">Link recensioni Google</label>
+              <input
+                type="url"
+                value={biz.google_review_url ?? ''}
+                onChange={(e) => setBiz((b) => ({ ...b, google_review_url: e.target.value || null }))}
+                placeholder="https://g.page/r/.../review"
+                className="w-full mt-1 mb-3 border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+              />
+              <label className="flex items-center gap-2 text-sm text-gray-700">
+                <input
+                  type="checkbox"
+                  checked={biz.daily_summary_enabled ?? true}
+                  onChange={(e) => setBiz((b) => ({ ...b, daily_summary_enabled: e.target.checked }))}
+                />
+                Riepilogo serale su Telegram (Passato / Non passato)
+              </label>
+            </div>
+
+            <hr className="border-gray-100" />
+
             {/* WhatsApp Templates */}
             <div>
               <h3 className="text-sm font-medium text-gray-900 mb-1">{t('notifications.waTemplates.heading')}</h3>
@@ -1180,6 +1212,7 @@ export function SettingsTabs({ business: initial, services: initServices, employ
                 {([
                   { field: 'wa_template_confirmation' as const, label: t('notifications.waTemplates.confirmation'), placeholder: t('notifications.waTemplates.confirmationPlaceholder') },
                   { field: 'wa_template_reminder' as const, label: t('notifications.waTemplates.reminder'), placeholder: t('notifications.waTemplates.reminderPlaceholder') },
+                  { field: 'wa_template_reminder_1h' as const, label: 'Promemoria 1 ora prima', placeholder: 'promemoria_appuntamento_1h' },
                   { field: 'wa_template_thankyou' as const, label: t('notifications.waTemplates.thankyou'), placeholder: t('notifications.waTemplates.thankyouPlaceholder') },
                   { field: 'wa_template_reactivation' as const, label: t('notifications.waTemplates.reengagement'), placeholder: t('notifications.waTemplates.reengagementPlaceholder') },
                   { field: 'wa_template_birthday' as const, label: t('notifications.waTemplates.birthday'), placeholder: t('notifications.waTemplates.birthdayPlaceholder') },

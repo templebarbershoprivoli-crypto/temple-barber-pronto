@@ -11,12 +11,16 @@ export async function generateMetadata(props: { params: Promise<{ slug: string }
   const supabase = createServiceClient()
   const { data } = await supabase
     .from('businesses')
-    .select('name')
+    .select('name, logo_url')
     .eq('slug', params.slug)
     .maybeSingle()
 
   return {
-    title: data ? `Book at ${data.name}` : 'Book appointment',
+    title: data ? `Prenota da ${data.name}` : 'Prenota',
+    // Temple: "Aggiungi a Home" opens this booking page with the shop's name/logo
+    manifest: `/book/${params.slug}/manifest.webmanifest`,
+    appleWebApp: { capable: true, title: data?.name ?? 'Prenota', statusBarStyle: 'black-translucent' as const },
+    icons: data?.logo_url ? { apple: data.logo_url } : undefined,
   }
 }
 
@@ -44,6 +48,7 @@ export default async function PublicBookingPage(props: { params: Promise<{ slug:
     { data: services },
     { data: employees },
     { data: businessHours },
+    { data: closures },
     telegramInfo,
     viberInfo,
   ] = await Promise.all([
@@ -64,6 +69,11 @@ export default async function PublicBookingPage(props: { params: Promise<{ slug:
       .select('day_of_week, is_open, open_time, close_time, break_start, break_end')
       .eq('business_id', business.id)
       .order('day_of_week'),
+    supabase
+      .from('business_closures')
+      .select('start_date, end_date')
+      .eq('business_id', business.id)
+      .gte('end_date', new Date().toISOString().slice(0, 10)),
     bizTokens?.telegram_bot_token
       ? getTelegramBotInfo(bizTokens.telegram_bot_token)
       : Promise.resolve({ ok: false as const }),
@@ -97,7 +107,7 @@ export default async function PublicBookingPage(props: { params: Promise<{ slug:
           )}
           <div>
             <div style={{ fontSize: 15, fontWeight: 500, color: '#2D2926' }}>{business.name}</div>
-            <div style={{ fontSize: 12, color: '#9A8E85' }}>Book an appointment</div>
+            <div style={{ fontSize: 12, color: '#9A8E85' }}>Prenota un appuntamento</div>
           </div>
         </div>
       </header>
@@ -110,6 +120,7 @@ export default async function PublicBookingPage(props: { params: Promise<{ slug:
             services={services ?? []}
             employees={employees ?? []}
             workingHours={businessHours ?? []}
+            closures={closures ?? []}
             telegramBotUsername={telegramBotUsername}
             viberBotUri={viberBotUri}
           />

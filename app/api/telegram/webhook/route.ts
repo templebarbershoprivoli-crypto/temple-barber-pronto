@@ -17,6 +17,7 @@ import { createClient } from '@supabase/supabase-js'
 import { sendTelegramMessage, verifyTelegramWebhookSecret } from '@/lib/telegram'
 import { parseStartCommand, classifyStartParam, verifyOwnerLinkToken, claimOwnerChat } from '@/lib/owner-chat-link'
 import { botStrings, fillBotText, escapeHtml, resolveBotLocale, settingsNotificationsPath } from '@/lib/owner-link-strings'
+import { tgAnswerCallback, tgEdit, appointmentLine, attendanceButtons, undoButton } from '@/lib/temple-summary'
 
 function toTitleCase(name: string): string {
   return name.toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase())
@@ -38,6 +39,12 @@ export async function POST(req: NextRequest) {
     }
 
     const body = await req.json()
+
+    // ── Temple: buttons "Passato / Non passato" from the evening recap ────────
+    if (body?.callback_query) {
+      return handleAttendanceCallback(businessId, body.callback_query)
+    }
+
     const message = body?.message
     if (!message) return NextResponse.json({ ok: true })
 
@@ -293,4 +300,68 @@ export async function POST(req: NextRequest) {
     console.error('[telegram/webhook]', err)
     return NextResponse.json({ ok: false }, { status: 500 })
   }
+}
+
+// ─── Temple: attendance buttons ───────────────────────────────────────────────
+// callback_data: att:d:{id} = passato, att:n:{id} = non passato, att:u:{id} = annulla
+async function handleAttendanceCallback(
+  businessId: string,
+  cq: { id: string; data?: string; message?: { message_id: number; chat: { id: number | string } } }
+) {
+  const supabase = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!)
+  const { data: biz } = await supabase
+    .from('businesses')
+    .select('id, timezone, telegram_bot_token, telegram_chat_id')
+    .eq('id', businessId)
+    .single()
+  if (!biz?.telegram_bot_token) return NextResponse.json({ ok: true })
+
+  const token = biz.telegram_bot_token as string
+  const chatId = String(cq.message?.chat?.id ?? '')
+  // Only the connected owner chat may change appointments
+  if (!chatId || chatId !== biz.telegram_chat_id) {
+    await tgAnswerCallback(token, cq.id, 'Non autorizzato')
+    return NextResponse.json({ ok: true })
+  }
+
+  const m = /^att:([dnu]):([0-9a-f-]{36})$/.exec(cq.data ?? '')
+  if (!m) {
+    await tgAnswerCallback(token, cq.id, 'Comando non valido')
+    return NextResponse.json({ ok: true })
+  }
+  const [, action, appointmentId] = m
+  const status = action === 'd' ? 'completed' : action === 'n' ? 'no_show' : 'confirmed'
+
+  const { data: appt } = await supabase
+    .from('appointments')
+    .update({ status, updated_at: new Date().toISOString() })
+    .eq('id', appointmentId)
+    .eq('business_id', businessId)
+    .select('id, starts_at, price, clients(name), services(name, price)')
+    .maybeSingle()
+
+  if (!appt) {
+    await tgAnswerCallback(token, cq.id, 'Appuntamento non trovato')
+    return NextResponse.json({ ok: true })
+  }
+
+  const tz = biz.timezone || 'Europe/Rome'
+  const service = appt.services as unknown as { name: string; price: number | null } | null
+  const line = appointmentLine({
+    starts_at: appt.starts_at,
+    clientName: (appt.clients as unknown as { name: string } | null)?.name ?? 'Cliente',
+    serviceName: service?.name ?? '—',
+    price: appt.price ?? service?.price ?? null,
+  }, tz)
+
+  if (cq.message) {
+    if (action === 'u') {
+      await tgEdit(token, chatId, cq.message.message_id, line, attendanceButtons(appointmentId))
+    } else {
+      const label = action === 'd' ? '✅ Passato' : '❌ Non passato'
+      await tgEdit(token, chatId, cq.message.message_id, `${line}\n\n${label}`, undoButton(appointmentId))
+    }
+  }
+  await tgAnswerCallback(token, cq.id, action === 'd' ? 'Segnato come passato' : action === 'n' ? 'Segnato come non passato' : 'Annullato')
+  return NextResponse.json({ ok: true })
 }

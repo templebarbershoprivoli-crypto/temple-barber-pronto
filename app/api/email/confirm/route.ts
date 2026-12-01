@@ -4,7 +4,7 @@ import { sendBookingConfirmation, formatEmailDate, formatEmailTime } from '@/lib
 import { buildGCalUrlFromISO } from '@/lib/gcal'
 import { sendTelegramMessage, tplNewBooking, tplReminderClient as tgTplConfirmClient } from '@/lib/telegram'
 import { sendViberMessage, tplNewBooking as viberTplNewBooking } from '@/lib/viber'
-import { sendWhatsAppMessage, tplBookingConfirmation as waTplBookingConfirmation } from '@/lib/whatsapp'
+import { sendWhatsAppNotification, itText, WA_BUSINESS_COLUMNS } from '@/lib/whatsapp'
 
 // Telegram confirmation template for client
 function tplConfirmClient(opts: {
@@ -95,7 +95,7 @@ export async function POST(req: NextRequest) {
 
     const { data: biz } = await supabase
       .from('businesses')
-      .select('name, address, slug, timezone, telegram_bot_token, telegram_chat_id, viber_bot_token, viber_chat_id, meta_whatsapp_phone_number_id, meta_whatsapp_access_token')
+      .select(`name, address, slug, timezone, telegram_bot_token, telegram_chat_id, viber_bot_token, viber_chat_id, ${WA_BUSINESS_COLUMNS}`)
       .eq('id', appt.business_id)
       .single()
 
@@ -168,22 +168,10 @@ export async function POST(req: NextRequest) {
     }
 
     // ── WhatsApp → клиенту ──────────────────────────────────────────────────
-    const waCredentials = biz?.meta_whatsapp_phone_number_id && biz?.meta_whatsapp_access_token
-      ? { phoneNumberId: biz.meta_whatsapp_phone_number_id, accessToken: biz.meta_whatsapp_access_token }
-      : undefined
     if (client?.whatsapp_number) {
-      await sendWhatsAppMessage(
-        client.whatsapp_number,
-        waTplBookingConfirmation({
-          clientName: client.name,
-          serviceName: service?.name ?? '—',
-          date,
-          time,
-          businessName: biz?.name ?? '',
-          employeeName: employee?.name,
-          address: biz?.address ?? undefined,
-        }),
-        waCredentials
+      await sendWhatsAppNotification(biz, client.whatsapp_number, 'confirmation',
+        [client.name, date, time],
+        itText.confirmation(client.name, date, time, biz?.name ?? '')
       )
     }
 

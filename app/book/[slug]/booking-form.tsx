@@ -363,7 +363,7 @@ export function PublicBookingForm({ business, services, employees, workingHours,
     setBookingError(null)
   }
 
-  const locale = typeof navigator !== 'undefined' ? navigator.language : 'en-US'
+  const locale = 'it-IT' // Temple: booking page always in Italian
   const is12h = uses12HourClock(locale)
 
   function formatSlot(slot: string): string {

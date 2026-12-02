@@ -15,7 +15,7 @@ export function formatCurrency(amount: number, currency = 'USD'): string {
 }
 
 export function formatDate(date: string | Date): string {
-  return new Intl.DateTimeFormat('en-US', {
+  return new Intl.DateTimeFormat('it-IT', {
     year: 'numeric',
     month: 'short',
     day: 'numeric',
@@ -23,6 +23,8 @@ export function formatDate(date: string | Date): string {
 }
 
 export function uses12HourClock(locale: string): boolean {
+  // Temple: Italian install — always 24h, whatever language the browser reports.
+  if (locale) return false
   const sample = new Intl.DateTimeFormat(locale, { hour: 'numeric' }).format(new Date(2000, 0, 1, 13))
   return /am|pm/i.test(sample)
 }

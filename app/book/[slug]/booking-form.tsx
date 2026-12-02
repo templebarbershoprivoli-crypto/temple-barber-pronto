@@ -39,6 +39,32 @@ function generateSlots(openTime: string, closeTime: string, durationMin: number)
   return slots
 }
 
+// ─── Temple: remember the client on this device ──────────────────────────────
+// Name, phone, email and the last service are kept in this browser (localStorage),
+// so the next visit is prefilled and offers "Prenota di nuovo". Nothing leaves the device.
+
+interface Remembered { name: string; phone: string; email: string; serviceId: string | null; employeeId: string | null }
+
+function memoryKey(slug: string) { return `pronto_book_${slug}` }
+
+function loadRemembered(slug: string): Remembered | null {
+  try {
+    const raw = window.localStorage.getItem(memoryKey(slug))
+    if (!raw) return null
+    const v = JSON.parse(raw)
+    if (!v || typeof v.name !== 'string') return null
+    return { name: v.name ?? '', phone: v.phone ?? '', email: v.email ?? '', serviceId: v.serviceId ?? null, employeeId: v.employeeId ?? null }
+  } catch { return null }
+}
+
+function saveRemembered(slug: string, v: Remembered) {
+  try { window.localStorage.setItem(memoryKey(slug), JSON.stringify(v)) } catch { /* storage unavailable */ }
+}
+
+function forgetRemembered(slug: string) {
+  try { window.localStorage.removeItem(memoryKey(slug)) } catch { /* storage unavailable */ }
+}
+
 // ─── Shared style atoms ───────────────────────────────────────────────────────
 
 const baseCard: React.CSSProperties = {
@@ -106,6 +132,16 @@ export function PublicBookingForm({ business, services, employees, workingHours,
   const [bookingError, setBookingError] = useState<string | null>(null)
   const [clientId, setClientId] = useState<string | null>(null)
   const [clientHasTelegram, setClientHasTelegram] = useState(false)
+  const [remembered, setRemembered] = useState<Remembered | null>(null)
+
+  useEffect(() => {
+    const r = loadRemembered(business.slug)
+    if (!r) return
+    setRemembered(r)
+    setContact({ name: r.name, phone: r.phone, email: r.email })
+  }, [business.slug])
+
+  const lastService = remembered?.serviceId ? services.find((s) => s.id === remembered.serviceId) ?? null : null
 
   const [availableSlots, setAvailableSlots] = useState<string[]>([])
   const [slotSpotsLeft, setSlotSpotsLeft] = useState<Record<string, number>>({})
@@ -216,15 +252,15 @@ export function PublicBookingForm({ business, services, employees, workingHours,
   async function submit() {
     if (!selectedService || !date || !time || !contact.name) return
     if (!contact.phone && !contact.email) {
-      setBookingError('Please enter at least a phone number or email so we can confirm your booking.')
+      setBookingError('Inserisci almeno un numero di telefono o una email per confermare la prenotazione.')
       return
     }
     if (contact.phone && !/^[\d\s\+\-\(\)\.]{7,}$/.test(contact.phone)) {
-      setBookingError('Please enter a valid phone number (digits only, e.g. +1 234 567 8900).')
+      setBookingError('Inserisci un numero di telefono valido (es. 333 123 4567).')
       return
     }
     if (contact.email && !contact.email.includes('@')) {
-      setBookingError('Please enter a valid email address (e.g. name@example.com).')
+      setBookingError('Inserisci un indirizzo email valido (es. nome@esempio.it).')
       return
     }
     setSaving(true)
@@ -264,20 +300,26 @@ export function PublicBookingForm({ business, services, employees, workingHours,
 
       if (res.status === 429) {
         setSaving(false)
-        setBookingError('Too many booking attempts. Please wait a few minutes and try again.')
+        setBookingError('Troppi tentativi di prenotazione. Aspetta qualche minuto e riprova.')
         return
       }
 
       if (!res.ok) throw new Error(await res.text())
 
       const data = await res.json()
+      const mem: Remembered = {
+        name: contact.name, phone: contact.phone, email: contact.email,
+        serviceId: selectedService.id, employeeId: selectedEmployee || null,
+      }
+      saveRemembered(business.slug, mem)
+      setRemembered(mem)
       setClientId(data.clientId ?? null)
       setClientHasTelegram(data.hasTelegram ?? false)
       setStep('done')
       setSaving(false)
     } catch {
       setSaving(false)
-      setBookingError('Something went wrong. Please try again or contact the business directly.')
+      setBookingError('Qualcosa è andato storto. Riprova oppure contatta direttamente il negozio.')
     }
   }
 
@@ -291,6 +333,20 @@ export function PublicBookingForm({ business, services, employees, workingHours,
     setStep('datetime')
   }
 
+  function handleRebook() {
+    if (!lastService) return
+    setSelectedService(lastService)
+    const emp = remembered?.employeeId && employees.some((e) => e.id === remembered.employeeId) ? remembered.employeeId : ''
+    setSelectedEmployee(emp)
+    setStep(hasEmployeeStep && !emp ? 'employee' : 'datetime')
+  }
+
+  function handleForget() {
+    forgetRemembered(business.slug)
+    setRemembered(null)
+    setContact({ name: '', phone: '', email: '' })
+  }
+
   function handleBackFromEmployee() { setStep('service') }
   function handleBackFromDatetime() { setStep(hasEmployeeStep ? 'employee' : 'service') }
 
@@ -300,7 +356,7 @@ export function PublicBookingForm({ business, services, employees, workingHours,
     setSelectedEmployee('')
     setDate('')
     setTime('')
-    setContact({ name: '', phone: '', email: '' })
+    setContact(remembered ? { name: remembered.name, phone: remembered.phone, email: remembered.email } : { name: '', phone: '', email: '' })
     setAvailableSlots([])
     setClientId(null)
     setClientHasTelegram(false)
@@ -339,7 +395,7 @@ export function PublicBookingForm({ business, services, employees, workingHours,
 
         <h2 style={{ fontSize: 20, fontWeight: 500, color: '#2D2926', margin: '0 0 8px' }}>{t('success.heading')}</h2>
         <p style={{ fontSize: 14, color: '#9A8E85', margin: '0 0 4px' }}>
-          {selectedService?.name} · {date} at {time ? formatSlot(time) : ''}
+          {selectedService?.name} · {date} alle {time ? formatSlot(time) : ''}
           {selectedEmployeeObj && ` · ${selectedEmployeeObj.name}`}
         </p>
         <p style={{ fontSize: 14, color: '#9A8E85', margin: '0 0 24px' }}>{t('success.body')}</p>
@@ -385,7 +441,7 @@ export function PublicBookingForm({ business, services, employees, workingHours,
             style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, background: 'white', border: '0.5px solid #E8E0D8', borderRadius: 10, padding: '11px 20px', fontSize: 14, color: '#2D2926', textDecoration: 'none', fontWeight: 500 }}
           >
             <CalendarPlus style={{ width: 16, height: 16 }} />
-            Add to Google Calendar
+            Aggiungi a Google Calendar
           </a>
           <button onClick={resetAll}
             style={{ background: 'white', border: '0.5px solid #E8E0D8', borderRadius: 10, padding: '11px 20px', fontSize: 14, color: '#2D2926', cursor: 'pointer', fontWeight: 500 }}>
@@ -402,8 +458,25 @@ export function PublicBookingForm({ business, services, employees, workingHours,
       {/* ── Step 1: Service ───────────────────────────────────────────────── */}
       {step === 'service' && (
         <div>
-          <StepBadge label="Select service" />
+          <StepBadge label="Scegli il servizio" />
           <SectionTitle text={t('selectService.heading')} />
+          {remembered && (
+            <div style={{ border: '1px solid var(--brand)', background: 'var(--brand-light)', borderRadius: 12, padding: '14px 16px', marginBottom: 14 }}>
+              <div style={{ fontSize: 14, fontWeight: 500, color: '#2D2926' }}>
+                Bentornato{remembered.name ? `, ${remembered.name.split(' ')[0]}` : ''}!
+              </div>
+              {lastService && (
+                <button onClick={handleRebook}
+                  style={{ background: 'var(--brand)', color: 'white', border: 'none', borderRadius: 10, padding: '11px 16px', fontSize: 14, fontWeight: 500, width: '100%', marginTop: 10, cursor: 'pointer' }}>
+                  Prenota di nuovo: {lastService.name}
+                </button>
+              )}
+              <button onClick={handleForget}
+                style={{ background: 'none', border: 'none', padding: 0, marginTop: 8, fontSize: 12, color: '#9A8E85', cursor: 'pointer', textDecoration: 'underline' }}>
+                Non sei tu? Cancella i dati salvati
+              </button>
+            </div>
+          )}
           {services.length === 0 ? (
             <p style={{ fontSize: 14, color: '#9A8E85' }}>{t('selectService.empty')}</p>
           ) : (
@@ -427,7 +500,7 @@ export function PublicBookingForm({ business, services, employees, workingHours,
       {step === 'employee' && selectedService && (
         <div>
           <BackLink label={t('selectEmployee.back')} onClick={handleBackFromEmployee} />
-          <StepBadge label="Choose specialist" />
+          <StepBadge label="Scegli il barbiere" />
           <SectionTitle text={t('selectEmployee.heading')} />
           <p style={{ fontSize: 13, color: '#9A8E85', marginTop: -8, marginBottom: 14 }}>{selectedService.name}</p>
 
@@ -457,7 +530,7 @@ export function PublicBookingForm({ business, services, employees, workingHours,
       {step === 'datetime' && selectedService && (
         <div>
           <BackLink label={t('datetime.back')} onClick={handleBackFromDatetime} />
-          <StepBadge label="Date & time" />
+          <StepBadge label="Data e ora" />
           <SectionTitle text={t('datetime.heading')} />
 
           {slotTakenError && (
@@ -541,7 +614,7 @@ export function PublicBookingForm({ business, services, employees, workingHours,
       {step === 'contact' && (
         <div>
           <BackLink label={t('contact.back')} onClick={() => setStep('datetime')} />
-          <StepBadge label="Your details" />
+          <StepBadge label="I tuoi dati" />
           <SectionTitle text={t('contact.heading')} />
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>

@@ -52,7 +52,7 @@ export default async function BookingPage() {
 
   return (
     <>
-      <Header title="Booking" />
+      <Header title="Prenotazioni" />
       <BookingCalendar
         businessId={business.id}
         slug={business.slug}

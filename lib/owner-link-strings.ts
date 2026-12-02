@@ -5,17 +5,17 @@
  *  - startBare:        a bare /start (or one with a parameter we do not know) — sent to whoever pressed Start,
  *                      most likely a client; it changes nothing;
  *  - ownerLinkExpired: an own_ link that expired, was already used or is not ours.
- * Language = businesses.notification_language (en | es | pt, anything else is English). A self-hosted install has no
+ * Language = businesses.notification_language (en | es | pt | it, anything else is English). A self-hosted install has no
  * separate owner language, so both replies use it.
  *
  * {settingsPath} is "Settings → Notifications" in the language of the reply, built from the real section names in
  * messages/<lang>.json (sidebar.settings + settings.tabs.notifications) — never typed by hand.
  */
 
-export type BotLocale = 'en' | 'es' | 'pt'
+export type BotLocale = 'en' | 'es' | 'pt' | 'it'
 
 export function resolveBotLocale(lang: string | null | undefined): BotLocale {
-  return lang === 'es' || lang === 'pt' ? lang : 'en'
+  return lang === 'es' || lang === 'pt' || lang === 'it' ? lang : 'en'
 }
 
 export const botStrings: Record<BotLocale, { startBare: string; ownerLinkExpired: string }> = {
@@ -26,6 +26,10 @@ export const botStrings: Record<BotLocale, { startBare: string; ownerLinkExpired
   es: {
     startBare: '¡Hola! Este bot envía notificaciones de citas de {business}. Para recibir recordatorios, usa el enlace de tu confirmación de cita. ¿Eres el dueño? Conecta este chat en Pronto: {settingsPath}.',
     ownerLinkExpired: 'Este enlace caducó o ya se usó. Obtén uno nuevo en Pronto: {settingsPath}.',
+  },
+  it: {
+    startBare: 'Ciao! Questo bot invia le notifiche delle prenotazioni di {business}. Per ricevere i promemoria usa il link della conferma della prenotazione. Sei il titolare? Collega questa chat in Pronto: {settingsPath}.',
+    ownerLinkExpired: 'Questo link è scaduto o è già stato usato. Generane uno nuovo in Pronto: {settingsPath}.',
   },
   pt: {
     startBare: 'Olá! Este bot envia notificações de agendamentos de {business}. Para receber lembretes, use o link da confirmação do seu agendamento. É o dono do negócio? Conecte este chat no Pronto: {settingsPath}.',
@@ -53,6 +57,7 @@ export async function settingsNotificationsPath(locale: BotLocale): Promise<stri
   const messages =
     locale === 'es' ? (await import('@/messages/es.json')).default
     : locale === 'pt' ? (await import('@/messages/pt.json')).default
+    : locale === 'it' ? (await import('@/messages/it.json')).default
     : (await import('@/messages/en.json')).default
   return settingsNotificationsPathFrom(messages as unknown as Record<string, unknown>)
 }

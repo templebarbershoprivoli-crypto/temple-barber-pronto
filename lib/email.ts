@@ -9,11 +9,15 @@ import { sendMail, getFromAddress } from './mailer'
 
 const APP_URL = process.env.NEXT_PUBLIC_APP_URL ?? 'http://localhost:3000'
 
+// Temple: APP_LOCALE=it-IT makes every client email Italian (this install is Italian-only).
+const IT = (process.env.APP_LOCALE || '').toLowerCase().startsWith('it')
+const tr = (en: string, it: string) => (IT ? it : en)
+
 // ─── Shared layout ────────────────────────────────────────────────────────────
 
 function layout(businessName: string, body: string): string {
   return `<!DOCTYPE html>
-<html lang="en">
+<html lang="${IT ? 'it' : 'en'}">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -37,7 +41,7 @@ function layout(businessName: string, body: string): string {
           <tr>
             <td style="background:#f9fafb;padding:16px 32px;border-top:1px solid #e5e7eb;">
               <p style="margin:0;font-size:12px;color:#9ca3af;">
-                Powered by <a href="${APP_URL}" style="color:#2563eb;text-decoration:none;">Pronto</a>
+                ${tr('Powered by', 'Realizzato con')} <a href="${APP_URL}" style="color:#2563eb;text-decoration:none;">Pronto</a>
               </p>
             </td>
           </tr>
@@ -88,22 +92,22 @@ export async function sendBookingConfirmation(opts: {
   calendarUrl?: string
 }) {
   const body = `
-    ${h1('Booking confirmed!')}
-    ${p(`Hi ${firstName(opts.clientName)}, your appointment is confirmed.`)}
+    ${h1(tr('Booking confirmed!', 'Prenotazione confermata!'))}
+    ${p(tr(`Hi ${firstName(opts.clientName)}, your appointment is confirmed.`, `Ciao ${firstName(opts.clientName)}, il tuo appuntamento è confermato.`))}
     ${info([
-      ['Service', opts.serviceName],
-      ['Date', opts.date],
-      ['Time', opts.time],
-      ...(opts.employeeName ? [['Employee', opts.employeeName] as [string, string]] : []),
-      ...(opts.address ? [['Address', opts.address] as [string, string]] : []),
+      [tr('Service', 'Servizio'), opts.serviceName],
+      [tr('Date', 'Data'), opts.date],
+      [tr('Time', 'Ora'), opts.time],
+      ...(opts.employeeName ? [[tr('Employee', 'Barbiere'), opts.employeeName] as [string, string]] : []),
+      ...(opts.address ? [[tr('Address', 'Indirizzo'), opts.address] as [string, string]] : []),
     ])}
-    ${p('See you soon!')}
-    ${opts.calendarUrl ? p(`<a href="${opts.calendarUrl}" style="color:#2563eb;">Add to Google Calendar</a>`) : ''}
+    ${p(tr('See you soon!', 'A presto!'))}
+    ${opts.calendarUrl ? p(`<a href="${opts.calendarUrl}" style="color:#2563eb;">${tr('Add to Google Calendar', 'Aggiungi a Google Calendar')}</a>`) : ''}
   `
   return sendMail({
     from: getFromAddress(opts.businessName),
     to: opts.to,
-    subject: `Booking confirmed — ${opts.serviceName} at ${opts.time}`,
+    subject: tr(`Booking confirmed — ${opts.serviceName} at ${opts.time}`, `Prenotazione confermata — ${opts.serviceName} alle ${opts.time}`),
     html: layout(opts.businessName, body),
   })
 }
@@ -121,23 +125,23 @@ export async function sendReminder(opts: {
   address?: string
   isOneHour?: boolean
 }) {
-  const when = opts.isOneHour ? 'in 1 hour' : 'tomorrow'
+  const when = opts.isOneHour ? tr('in 1 hour', 'tra 1 ora') : tr('tomorrow', 'domani')
   const body = `
-    ${h1(`Reminder: your appointment is ${when}`)}
-    ${p(`Hi ${firstName(opts.clientName)}, just a friendly reminder about your upcoming appointment.`)}
+    ${h1(tr(`Reminder: your appointment is ${when}`, `Promemoria: il tuo appuntamento è ${when}`))}
+    ${p(tr(`Hi ${firstName(opts.clientName)}, just a friendly reminder about your upcoming appointment.`, `Ciao ${firstName(opts.clientName)}, ti ricordiamo il tuo prossimo appuntamento.`))}
     ${info([
-      ['Service', opts.serviceName],
-      ['Date', opts.date],
-      ['Time', opts.time],
-      ...(opts.employeeName ? [['Employee', opts.employeeName] as [string, string]] : []),
-      ...(opts.address ? [['Address', opts.address] as [string, string]] : []),
+      [tr('Service', 'Servizio'), opts.serviceName],
+      [tr('Date', 'Data'), opts.date],
+      [tr('Time', 'Ora'), opts.time],
+      ...(opts.employeeName ? [[tr('Employee', 'Barbiere'), opts.employeeName] as [string, string]] : []),
+      ...(opts.address ? [[tr('Address', 'Indirizzo'), opts.address] as [string, string]] : []),
     ])}
-    ${p('We look forward to seeing you!')}
+    ${p(tr('We look forward to seeing you!', 'Ti aspettiamo!'))}
   `
   return sendMail({
     from: getFromAddress(opts.businessName),
     to: opts.to,
-    subject: `Reminder: ${opts.serviceName} ${when} at ${opts.time}`,
+    subject: tr(`Reminder: ${opts.serviceName} ${when} at ${opts.time}`, `Promemoria: ${opts.serviceName} ${when} alle ${opts.time}`),
     html: layout(opts.businessName, body),
   })
 }
@@ -152,15 +156,15 @@ export async function sendThankYou(opts: {
   bookingUrl?: string
 }) {
   const body = `
-    ${h1('Thank you for your visit!')}
-    ${p(`Hi ${firstName(opts.clientName)}, thank you for choosing ${opts.businessName}. We hope to see you again!`)}
-    ${p(`You were in for: <strong>${opts.serviceName}</strong>`)}
-    ${opts.bookingUrl ? btn('Book your next appointment', opts.bookingUrl) : ''}
+    ${h1(tr('Thank you for your visit!', 'Grazie per la visita!'))}
+    ${p(tr(`Hi ${firstName(opts.clientName)}, thank you for choosing ${opts.businessName}. We hope to see you again!`, `Ciao ${firstName(opts.clientName)}, grazie per aver scelto ${opts.businessName}. Speriamo di rivederti presto!`))}
+    ${p(tr(`You were in for: <strong>${opts.serviceName}</strong>`, `Servizio: <strong>${opts.serviceName}</strong>`))}
+    ${opts.bookingUrl ? btn(tr('Book your next appointment', 'Prenota il prossimo appuntamento'), opts.bookingUrl) : ''}
   `
   return sendMail({
     from: getFromAddress(opts.businessName),
     to: opts.to,
-    subject: `Thanks for visiting ${opts.businessName}!`,
+    subject: tr(`Thanks for visiting ${opts.businessName}!`, `Grazie per essere passato da ${opts.businessName}!`),
     html: layout(opts.businessName, body),
   })
 }
@@ -174,15 +178,15 @@ export async function sendReactivation(opts: {
   bookingUrl?: string
 }) {
   const body = `
-    ${h1('We miss you!')}
-    ${p(`Hi ${firstName(opts.clientName)}, it's been a while since your last visit to ${opts.businessName}.`)}
-    ${p("We'd love to see you again. Book your next appointment anytime — it only takes a minute.")}
-    ${opts.bookingUrl ? btn('Book now', opts.bookingUrl) : ''}
+    ${h1(tr('We miss you!', 'Ci manchi!'))}
+    ${p(tr(`Hi ${firstName(opts.clientName)}, it's been a while since your last visit to ${opts.businessName}.`, `Ciao ${firstName(opts.clientName)}, è passato un po' dalla tua ultima visita da ${opts.businessName}.`))}
+    ${p(tr("We'd love to see you again. Book your next appointment anytime — it only takes a minute.", 'Ci farebbe piacere rivederti. Prenota quando vuoi, ci vuole un minuto.'))}
+    ${opts.bookingUrl ? btn(tr('Book now', 'Prenota ora'), opts.bookingUrl) : ''}
   `
   return sendMail({
     from: getFromAddress(opts.businessName),
     to: opts.to,
-    subject: `${opts.businessName} misses you — book your next visit`,
+    subject: tr(`${opts.businessName} misses you — book your next visit`, `${opts.businessName} ti aspetta — prenota la prossima visita`),
     html: layout(opts.businessName, body),
   })
 }
@@ -196,15 +200,15 @@ export async function sendBirthday(opts: {
   bookingUrl?: string
 }) {
   const body = `
-    ${h1('🎂 Happy Birthday!')}
-    ${p(`Hi ${firstName(opts.clientName)}, wishing you a wonderful birthday from the whole team at ${opts.businessName}!`)}
-    ${p('To celebrate, come in and treat yourself.')}
-    ${opts.bookingUrl ? btn('Book a visit', opts.bookingUrl) : ''}
+    ${h1(tr('🎂 Happy Birthday!', '🎂 Buon compleanno!'))}
+    ${p(tr(`Hi ${firstName(opts.clientName)}, wishing you a wonderful birthday from the whole team at ${opts.businessName}!`, `Ciao ${firstName(opts.clientName)}, tanti auguri di buon compleanno da tutto il team di ${opts.businessName}!`))}
+    ${p(tr('To celebrate, come in and treat yourself.', 'Per festeggiare, passa a trovarci e concediti un momento per te.'))}
+    ${opts.bookingUrl ? btn(tr('Book a visit', 'Prenota una visita'), opts.bookingUrl) : ''}
   `
   return sendMail({
     from: getFromAddress(opts.businessName),
     to: opts.to,
-    subject: `Happy Birthday from ${opts.businessName}! 🎂`,
+    subject: tr(`Happy Birthday from ${opts.businessName}! 🎂`, `Buon compleanno da ${opts.businessName}! 🎂`),
     html: layout(opts.businessName, body),
   })
 }
@@ -217,18 +221,18 @@ export async function sendLowStockAlert(opts: {
   items: { name: string; quantity: number; unit: string; threshold: number }[]
 }) {
   const rows = opts.items.map(
-    (i) => [i.name, `${i.quantity} ${i.unit} (threshold: ${i.threshold})`] as [string, string]
+    (i) => [i.name, tr(`${i.quantity} ${i.unit} (threshold: ${i.threshold})`, `${i.quantity} ${i.unit} (soglia: ${i.threshold})`)] as [string, string]
   )
   const body = `
-    ${h1('Low-stock alert')}
-    ${p(`The following items in ${opts.businessName} are running low:`)}
+    ${h1(tr('Low-stock alert', 'Scorte in esaurimento'))}
+    ${p(tr(`The following items in ${opts.businessName} are running low:`, `Questi prodotti di ${opts.businessName} stanno finendo:`))}
     ${info(rows)}
-    ${btn('Go to Inventory', `${APP_URL}/inventory`)}
+    ${btn(tr('Go to Inventory', 'Vai al magazzino'), `${APP_URL}/inventory`)}
   `
   return sendMail({
     from: getFromAddress(opts.businessName),
     to: opts.to,
-    subject: `Low-stock alert — ${opts.items.length} item${opts.items.length > 1 ? 's' : ''} running low`,
+    subject: tr(`Low-stock alert — ${opts.items.length} item${opts.items.length > 1 ? 's' : ''} running low`, `Scorte in esaurimento — ${opts.items.length} ${opts.items.length > 1 ? 'prodotti' : 'prodotto'}`),
     html: layout(opts.businessName, body),
   })
 }

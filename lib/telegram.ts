@@ -115,12 +115,12 @@ export function tplNewBooking(opts: {
 }): string {
   const source = opts.source === 'online' ? ' 🌐 online' : ''
   return [
-    `📅 <b>New booking${source}</b>`,
+    `📅 <b>Nuova prenotazione${source}</b>`,
     ``,
-    `👤 Client: ${opts.clientName}`,
-    `✂️ Service: ${opts.serviceName}`,
-    `🕐 ${opts.date} at ${opts.time}`,
-    opts.employeeName ? `👷 Employee: ${opts.employeeName}` : '',
+    `👤 Cliente: ${opts.clientName}`,
+    `✂️ Servizio: ${opts.serviceName}`,
+    `🕐 ${opts.date} alle ${opts.time}`,
+    opts.employeeName ? `👷 Barbiere: ${opts.employeeName}` : '',
   ]
     .filter(Boolean)
     .join('\n')
@@ -133,13 +133,13 @@ export function tplReminder(opts: {
   time: string
   isOneHour?: boolean
 }): string {
-  const when = opts.isOneHour ? 'in 1 hour ⏰' : 'tomorrow 📅'
+  const when = opts.isOneHour ? 'tra 1 ora ⏰' : 'domani 📅'
   return [
-    `🔔 <b>Appointment ${when}</b>`,
+    `🔔 <b>Appuntamento ${when}</b>`,
     ``,
     `👤 ${opts.clientName}`,
     `✂️ ${opts.serviceName}`,
-    `🕐 ${opts.date} at ${opts.time}`,
+    `🕐 ${opts.date} alle ${opts.time}`,
   ].join('\n')
 }
 
@@ -150,10 +150,10 @@ export function tplLowStock(opts: {
   threshold: number
 }): string {
   return [
-    `⚠️ <b>Low stock alert</b>`,
+    `⚠️ <b>Scorte in esaurimento</b>`,
     ``,
     `📦 ${opts.itemName}`,
-    `Current: <b>${opts.quantity} ${opts.unit}</b> (threshold: ${opts.threshold})`,
+    `Disponibili: <b>${opts.quantity} ${opts.unit}</b> (soglia: ${opts.threshold})`,
   ].join('\n')
 }
 
@@ -162,11 +162,11 @@ export function tplThankYou(opts: {
   serviceName: string
 }): string {
   return [
-    `✅ <b>Visit completed</b>`,
+    `✅ <b>Visita completata</b>`,
     ``,
     `👤 ${opts.clientName}`,
     `✂️ ${opts.serviceName}`,
-    `Thank-you message sent to client.`,
+    `Messaggio di ringraziamento inviato al cliente.`,
   ].join('\n')
 }
 
@@ -174,10 +174,10 @@ export function tplReactivation(opts: {
   clientName: string
 }): string {
   return [
-    `📤 <b>Reactivation sent</b>`,
+    `📤 <b>Riattivazione inviata</b>`,
     ``,
     `👤 ${opts.clientName}`,
-    `We invited this client to return after 30 days of inactivity.`,
+    `Abbiamo invitato il cliente a tornare dopo 30 giorni senza visite.`,
   ].join('\n')
 }
 
@@ -185,10 +185,10 @@ export function tplBirthday(opts: {
   clientName: string
 }): string {
   return [
-    `🎂 <b>Birthday message sent</b>`,
+    `🎂 <b>Auguri di compleanno inviati</b>`,
     ``,
     `👤 ${opts.clientName}`,
-    `We sent them birthday wishes today.`,
+    `Oggi gli abbiamo mandato gli auguri.`,
   ].join('\n')
 }
 
@@ -203,13 +203,13 @@ export function tplReminderClient(opts: {
   address?: string
   isOneHour?: boolean
 }): string {
-  const when = opts.isOneHour ? 'in 1 hour ⏰' : 'tomorrow 📅'
+  const when = opts.isOneHour ? 'tra 1 ora ⏰' : 'domani 📅'
   const lines = [
-    `🔔 <b>Appointment reminder ${when}</b>`,
+    `🔔 <b>Promemoria appuntamento ${when}</b>`,
     ``,
     `👤 ${opts.clientName}`,
     `✂️ ${opts.serviceName}`,
-    `🕐 ${opts.date} at ${opts.time}`,
+    `🕐 ${opts.date} alle ${opts.time}`,
     `🏠 ${opts.businessName}`,
   ]
   if (opts.address) lines.push(`📍 ${opts.address}`)
@@ -223,14 +223,14 @@ export function tplThankYouClient(opts: {
   bookingUrl?: string
 }): string {
   const lines = [
-    `✅ <b>Thank you for your visit, ${opts.clientName}!</b>`,
+    `✅ <b>Grazie per la visita, ${opts.clientName}!</b>`,
     ``,
     `✂️ ${opts.serviceName}`,
     `🏠 ${opts.businessName}`,
     ``,
-    `We'd love to see you again!`,
+    `Ti aspettiamo presto!`,
   ]
-  if (opts.bookingUrl) lines.push(``, `📅 Book again: ${opts.bookingUrl}`)
+  if (opts.bookingUrl) lines.push(``, `📅 Prenota di nuovo: ${opts.bookingUrl}`)
   return lines.join('\n')
 }
 
@@ -240,11 +240,11 @@ export function tplReactivationClient(opts: {
   bookingUrl?: string
 }): string {
   const lines = [
-    `👋 <b>${opts.clientName}, it's been a while!</b>`,
+    `👋 <b>${opts.clientName}, è da un po' che non ci vediamo!</b>`,
     ``,
-    `Come back to ${opts.businessName} — we'd love to see you!`,
+    `Torna da ${opts.businessName}, ti aspettiamo!`,
   ]
-  if (opts.bookingUrl) lines.push(``, `📅 Book now: ${opts.bookingUrl}`)
+  if (opts.bookingUrl) lines.push(``, `📅 Prenota ora: ${opts.bookingUrl}`)
   return lines.join('\n')
 }
 
@@ -254,10 +254,10 @@ export function tplBirthdayClient(opts: {
   bookingUrl?: string
 }): string {
   const lines = [
-    `🎂 <b>Happy Birthday, ${opts.clientName}!</b>`,
+    `🎂 <b>Buon compleanno, ${opts.clientName}!</b>`,
     ``,
-    `The team at ${opts.businessName} wishes you all the best! 🎉`,
+    `Tanti auguri da tutto il team di ${opts.businessName}! 🎉`,
   ]
-  if (opts.bookingUrl) lines.push(``, `🎁 Treat yourself: ${opts.bookingUrl}`)
+  if (opts.bookingUrl) lines.push(``, `🎁 Concediti un regalo: ${opts.bookingUrl}`)
   return lines.join('\n')
 }

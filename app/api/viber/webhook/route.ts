@@ -62,17 +62,17 @@ export async function POST(req: NextRequest) {
     const lang = resolveBotLocale(biz.notification_language)
     const ownerConnectedMessage = () =>
       [
-        `👋 Hi ${senderName}!`,
+        `👋 Ciao ${senderName}!`,
         ``,
-        `You are now connected to ${biz.name} on Pronto.`,
+        `Ora sei collegato a ${biz.name} su Pronto.`,
         ``,
-        `You'll receive notifications here:`,
-        `• 📅 New bookings`,
-        `• 🔔 Appointment reminders`,
-        `• ⚠️ Low-stock alerts`,
-        `• ✅ Visit completions`,
+        `Qui riceverai:`,
+        `• 📅 Le nuove prenotazioni`,
+        `• 🔔 I promemoria degli appuntamenti`,
+        `• ⚠️ Gli avvisi di scorte in esaurimento`,
+        `• ✅ Le visite completate`,
         ``,
-        `Send /help to see available commands.`,
+        `Scrivi /help per vedere i comandi.`,
       ].join('\n')
 
     // The only way a chat becomes the owner chat: a valid one-time own_ token from Settings → Notifications

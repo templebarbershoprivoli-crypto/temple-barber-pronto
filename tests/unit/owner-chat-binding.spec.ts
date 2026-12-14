@@ -34,7 +34,7 @@ import pt from '@/messages/pt.json'
 const BIZ = '11111111-1111-1111-1111-111111111111'
 const OTHER_BIZ = '33333333-3333-3333-3333-333333333333'
 const CLIENT = '22222222-2222-2222-2222-222222222222'
-const CONNECTED = 'You are now connected to'
+const CONNECTED = 'Ora sei collegato a'
 
 function setup(bizOver: Record<string, unknown> = {}) {
   fake = makeFakeSupabase({

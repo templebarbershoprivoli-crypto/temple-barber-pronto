@@ -107,17 +107,17 @@ export async function POST(req: NextRequest) {
               [
                 `✅ Hi ${toTitleCase(client.name)}!`,
                 ``,
-                `You're now connected to <b>${biz.name}</b>.`,
-                `You'll receive appointment reminders here automatically.`,
+                `Ora sei collegato a <b>${biz.name}</b>.`,
+                `Qui riceverai in automatico i promemoria degli appuntamenti.`,
                 ``,
-                `See you soon! 👋`,
+                `A presto! 👋`,
               ].join('\n')
             )
           } else {
             await sendTelegramMessage(
               biz.telegram_bot_token,
               chatId,
-              `❌ Link not found. Please use the link from your booking confirmation.`
+              `❌ Link non valido. Usa il link che trovi nella conferma della prenotazione.`
             )
           }
           return NextResponse.json({ ok: true })
@@ -128,23 +128,23 @@ export async function POST(req: NextRequest) {
         await sendTelegramMessage(
           biz.telegram_bot_token,
           chatId,
-          `❌ Link not found. Please use the link from your booking confirmation.`
+          `❌ Link non valido. Usa il link che trovi nella conferma della prenotazione.`
         )
         return NextResponse.json({ ok: true })
       }
 
       const ownerConnected = [
-        `👋 Hi ${firstName}!`,
+        `👋 Ciao ${firstName}!`,
         ``,
-        `You are now connected to <b>${biz.name}</b> on Pronto.`,
+        `Ora sei collegato a <b>${biz.name}</b> su Pronto.`,
         ``,
-        `You'll receive notifications here:`,
-        `• 📅 New bookings`,
-        `• 🔔 Appointment reminders`,
-        `• ⚠️ Low-stock alerts`,
-        `• ✅ Visit completions`,
+        `Qui riceverai:`,
+        `• 📅 Le nuove prenotazioni`,
+        `• 🔔 I promemoria degli appuntamenti`,
+        `• 🌙 Il riepilogo serale con Passato / Non passato`,
+        `• 📊 Il report del mese`,
         ``,
-        `Send /help to see available commands.`,
+        `Scrivi /help per vedere i comandi.`,
       ].join('\n')
       const currentOwnerChat = biz.telegram_chat_id || null
       const lang = resolveBotLocale(biz.notification_language)
@@ -193,7 +193,7 @@ export async function POST(req: NextRequest) {
         await sendTelegramMessage(
           biz.telegram_bot_token,
           chatId,
-          `Please include your phone number.\nExample: /link +79001234567`
+          `Scrivi anche il tuo numero di telefono.\nEsempio: /link +39 333 123 4567`
         )
         return NextResponse.json({ ok: true })
       }
@@ -215,13 +215,13 @@ export async function POST(req: NextRequest) {
         await sendTelegramMessage(
           biz.telegram_bot_token,
           chatId,
-          `✅ Hi ${toTitleCase(clients[0].name)}! Your Telegram is linked. You'll receive appointment reminders here.`
+          `✅ Ciao ${toTitleCase(clients[0].name)}! Telegram collegato: qui riceverai i promemoria degli appuntamenti.`
         )
       } else {
         await sendTelegramMessage(
           biz.telegram_bot_token,
           chatId,
-          `❌ Phone number not found. Make sure it matches the number you used when booking.`
+          `❌ Numero non trovato. Usa lo stesso numero che hai dato quando hai prenotato.`
         )
       }
       return NextResponse.json({ ok: true })
@@ -246,28 +246,28 @@ export async function POST(req: NextRequest) {
         .order('starts_at')
 
       if (!appts || appts.length === 0) {
-        await sendTelegramMessage(biz.telegram_bot_token, chatId, '📅 No appointments today.')
+        await sendTelegramMessage(biz.telegram_bot_token, chatId, '📅 Oggi nessun appuntamento.')
       } else {
         const statusEmoji: Record<string, string> = {
           confirmed: '🔵', pending: '🟡', completed: '🟢', cancelled: '🔴', no_show: '❌',
         }
         const lines = appts.map((a) => {
-          const time = new Date(a.starts_at).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: false })
-          const rawName = (a.clients as unknown as { name: string } | null)?.name ?? 'Walk-in'
+          const time = new Date(a.starts_at).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'Europe/Rome' })
+          const rawName = (a.clients as unknown as { name: string } | null)?.name ?? 'Senza prenotazione'
           const client = toTitleCase(rawName)
           const service = (a.services as unknown as { name: string } | null)?.name ?? '—'
           return `${statusEmoji[a.status] ?? '⚪'} ${time} — ${client} (${service})`
         })
         const statuses = new Set(appts.map((a) => a.status))
         const legend = [
-          '🔵 Confirmed',
-          '🟢 Completed',
-          ...(statuses.has('cancelled') ? ['🔴 Cancelled'] : []),
+          '🔵 Confermato',
+          '🟢 Passato',
+          ...(statuses.has('cancelled') ? ['🔴 Annullato'] : []),
         ].join('  ')
         await sendTelegramMessage(
           biz.telegram_bot_token,
           chatId,
-          `📅 <b>Today's appointments (${appts.length})</b>\n\n${lines.join('\n')}\n\n${legend}`
+          `📅 <b>Appuntamenti di oggi (${appts.length})</b>\n\n${lines.join('\n')}\n\n${legend}`
         )
       }
       return NextResponse.json({ ok: true })
@@ -279,12 +279,12 @@ export async function POST(req: NextRequest) {
         biz.telegram_bot_token,
         chatId,
         [
-          `<b>Pronto Bot — available commands:</b>`,
+          `<b>Comandi disponibili:</b>`,
           ``,
-          `/today — today's appointments (owner only)`,
-          `/link {phone} — link your Telegram to your client profile`,
-          `  Example: /link +79001234567`,
-          `/help — this message`,
+          `/today — appuntamenti di oggi (solo titolare)`,
+          `/link {telefono} — collega Telegram alla tua scheda cliente`,
+          `  Esempio: /link +39 333 123 4567`,
+          `/help — questo messaggio`,
         ].join('\n')
       )
       return NextResponse.json({ ok: true })
@@ -292,7 +292,7 @@ export async function POST(req: NextRequest) {
 
     // Fallback
     if (biz.telegram_chat_id === chatId) {
-      await sendTelegramMessage(biz.telegram_bot_token, chatId, 'Use /help to see available commands.')
+      await sendTelegramMessage(biz.telegram_bot_token, chatId, 'Scrivi /help per vedere i comandi.')
     }
 
     return NextResponse.json({ ok: true })
